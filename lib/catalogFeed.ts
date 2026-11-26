@@ -11,7 +11,7 @@ import { parseColorOptions } from "@/lib/productOptions";
 import { pickFirstProductMedia } from "@/lib/getFirstProductImage";
 import { compareByCatalogPriority } from "@/lib/catalogPriority";
 
-export const CATALOG_FEED_SCHEMA_VERSION = "1.0";
+export const CATALOG_FEED_SCHEMA_VERSION = "1.1";
 export const CATALOG_FEED_PATH = "/feed/catalog";
 
 function resolveAssetUrl(url: string | null | undefined): string | null {
@@ -156,21 +156,13 @@ async function loadCatalogFeedUncached() {
 
     const content = {
       subtitle: p.subtitle,
-      main_info: p.mainInfo,
       short_description: p.shortDescription,
       description: p.description,
-      main_action: p.mainAction,
-      indications_for_use: p.indicationsForUse,
+      main_info: p.mainInfo,
       benefits: p.benefits,
-      full_composition: p.fullComposition,
-      usage_method: p.usageMethod,
-      contraindications: p.contraindications,
-      storage_conditions: p.storageConditions,
       fabric_composition: p.fabricComposition,
       lining_description: p.liningDescription,
-      release_form: p.releaseForm,
-      course: p.course,
-      package_weight: p.packageWeight,
+      storage_conditions: p.storageConditions,
     };
 
     const contentPlain = Object.fromEntries(
@@ -242,7 +234,6 @@ async function loadCatalogFeedUncached() {
         is_new: p.isNew,
         is_promo: p.isPromo,
         limited_edition: p.limitedEdition,
-        dietitian_approved: p.dietitianApproved,
         free_delivery_badge: p.freeDeliveryBadge,
         is_kit: p.isKit,
         has_lining: p.hasLining,
@@ -260,11 +251,6 @@ async function loadCatalogFeedUncached() {
         size_variants: p.sizeVariants ?? [],
         kit_options: p.kitOptions ?? null,
       },
-      apparel: {
-        fabric_composition: p.fabricComposition,
-        has_lining: p.hasLining,
-        lining_description: p.liningDescription,
-      },
       relations: {
         gift_product_id: p.giftProductId,
         gift_product: p.giftProduct
@@ -281,9 +267,6 @@ async function loadCatalogFeedUncached() {
           : null,
         bought_together_ids: p.boughtTogetherIds ?? [],
         pair_together_ids: p.pairTogetherIds ?? [],
-      },
-      integrations: {
-        crm_product_id: p.crmProductId,
       },
       content,
       content_plain: contentPlain,
@@ -332,16 +315,15 @@ async function loadCatalogFeedUncached() {
       catalog_page: absoluteUrl("/catalog"),
       product_url_template: `${base}/product/{slug_or_id}`,
       category_url_template: `${base}/catalog/{slug}`,
-      api_catalog_lite: absoluteUrl("/api/products/catalog"),
     },
     documentation: {
       purpose:
         "Машиночитаний каталог товарів і категорій для AI-агентів, пошуку та інтеграцій.",
       usage:
-        "Публічний GET, без авторизації. Accept: application/json. Опційно ?compact=1 та ?pretty=1.",
+        "Публічний GET, без авторизації. Accept: application/json. Опційно ?pretty=1.",
       access: "public",
       fields:
-        "products[] містить ціни, наявність, медіа (absolute URL), варіанти (колір/розмір/комплект), повний текст (content + content_plain), taxonomy і звʼязки між товарами.",
+        "products[] — ціна, наявність, медіа (absolute URL), варіанти, опис одягу (content + content_plain), taxonomy, звʼязки.",
     },
     stats: {
       categories_count: categories.length,
@@ -366,7 +348,7 @@ async function _buildCatalogFeed() {
 
 export const getCatalogFeed = unstable_cache(
   _buildCatalogFeed,
-  ["catalog-feed-v1"],
+  ["catalog-feed"],
   {
     revalidate: 600,
     tags: ["products", "categories", "catalog-feed"],
@@ -374,39 +356,3 @@ export const getCatalogFeed = unstable_cache(
 );
 
 export type CatalogFeedPayload = Awaited<ReturnType<typeof loadCatalogFeedUncached>>;
-
-/** Спрощений вигляд без дублювання HTML (для великих агентів). */
-export function compactCatalogFeed(feed: CatalogFeedPayload): CatalogFeedPayload {
-  return {
-    ...feed,
-    products: feed.products.map((p) => {
-      const { content, ...rest } = p;
-      void content;
-      return {
-        ...rest,
-        content: {
-          subtitle: p.content.subtitle,
-          short_description: p.content.short_description,
-          description: null,
-          main_info: null,
-          main_action: null,
-          indications_for_use: null,
-          benefits: null,
-          full_composition: null,
-          usage_method: null,
-          contraindications: null,
-          storage_conditions: null,
-          fabric_composition: p.content.fabric_composition,
-          lining_description: p.content.lining_description,
-          release_form: p.content.release_form,
-          course: p.content.course,
-          package_weight: p.content.package_weight,
-        },
-        content_plain: {
-          ...p.content_plain,
-          description: p.content_plain.description,
-        },
-      };
-    }),
-  };
-}

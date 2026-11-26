@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  CATALOG_FEED_PATH,
-  compactCatalogFeed,
-  getCatalogFeed,
-} from "@/lib/catalogFeed";
+import { CATALOG_FEED_PATH, getCatalogFeed } from "@/lib/catalogFeed";
 import { absoluteUrl } from "@/lib/seo";
 import { apiLogger } from "@/lib/logger";
 
@@ -13,7 +9,6 @@ function feedJsonHeaders(): HeadersInit {
   return {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800",
-    "X-Catalog-Feed-Version": "1.0",
   };
 }
 
@@ -39,8 +34,8 @@ function htmlDiscoveryPage(feedUrl: string): string {
   <p><strong>JSON:</strong> <a href="${feedUrl}">${feedUrl}</a></p>
   <h2>Параметри</h2>
   <ul>
-    <li><code>?compact=1</code> — без великих HTML-полів у <code>content</code></li>
     <li><code>?pretty=1</code> — форматування з відступами</li>
+    <li><code>?format=json</code> — JSON у браузері</li>
   </ul>
   <h2>Приклад</h2>
   <pre>curl -H "Accept: application/json" "${feedUrl}"</pre>
@@ -68,10 +63,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    let payload = await getCatalogFeed();
-    if (request.nextUrl.searchParams.get("compact") === "1") {
-      payload = compactCatalogFeed(payload);
-    }
+    const payload = await getCatalogFeed();
 
     const pretty = request.nextUrl.searchParams.get("pretty") === "1";
     const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);

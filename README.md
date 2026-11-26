@@ -89,7 +89,6 @@ ADMIN_PASS="?"
 BOT_TOKEN="?"
 CHAT_ID="?"
 NOVA_POSHTA_API_KEY="?" (опційно; міста та відділення працюють і без ключа)
-MERCHANT_ACCOUNT="?" (або WAYFORPAY_MERCHANT_ACCOUNT)
-MERCHANT_SECRET="?" (або WAYFORPAY_MERCHANT_SECRET)
-MERCHANT_DOMAIN="?" (або WAYFORPAY_MERCHANT_DOMAIN, опціонально)
-NEXT_PUBLIC_PUBLIC_URL="?"
+NEXT_PUBLIC_MONO_TOKEN="?" (Monobank еквайринг)
+PUBLIC_URL="https://13pm.com.ua"
+# Публічний JSON-каталог для AI: /feed/catalog
