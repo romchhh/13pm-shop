@@ -32,7 +32,9 @@
     "check-vitals": "echo 'Run lighthouse audit after deployment'",
     "test-np-ttn": "ts-node --project tsconfig.scripts.json scripts/test-nova-poshta-ttn.ts",
     "test-lp-crm": "ts-node --project tsconfig.scripts.json scripts/test-lp-crm.ts",
-    "sync-lp-crm": "ts-node --project tsconfig.scripts.json scripts/sync-lp-crm-catalog.ts"
+    "sync-lp-crm": "ts-node --project tsconfig.scripts.json scripts/sync-lp-crm-catalog.ts",
+    "deps:ci": "npm ci",
+    "deps:check": "node scripts/check-dependency-versions.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "2.11.3",
@@ -70,7 +72,7 @@
     "@types/pg": "^8.15.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
+    "eslint": "9.39.1",
     "eslint-config-next": "16.4.6",
     "prisma": "6.19.3",
     "tailwindcss": "^4",
@@ -79,6 +81,12 @@
   },
   "overrides": {
     "effect": "3.22.5",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "deepmerge-ts": "8.0.2",
+    "prisma": "$prisma",
+    "@prisma/client": "$@prisma/client"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

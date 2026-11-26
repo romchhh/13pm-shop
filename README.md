@@ -80,8 +80,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 ```bash
 rm -rf node_modules
 npm ci
+npm run deps:check
 npm run build
 ```
+
+Якщо з’явиться `npm error EOVERRIDE` після **`npm audit fix --force`** — це нормально: `overrides` у `package.json` **блокують** Prisma 7 і Zod 4. Просто не запускайте `--force`; знову `npm ci`.
+
+Залишкові **6 high** у `npm audit` — переважно dev-тулінг (eslint/zod у лінтері, deepmerge у Prisma CLI). На runtime сайту не критично; примусовий fix ламає проєкт сильніше, ніж ці попередження.
 
 Допустимо лише `npm audit fix` **без** `--force`, якщо npm не пропонує major-оновлення. Критичні версії зафіксовані в `package.json` + `overrides` (Prisma **6.19.3**, Next **16.4.6**, Zod **3.25.76**, next-auth **5.0.0-beta.32**).
 
