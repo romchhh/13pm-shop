@@ -48,11 +48,15 @@ async function main() {
     postOffice: "Відділення №5",
     deliveryMethod: "nova_poshta_branch",
     paymentType: "prepay",
-    comment: "Автотест: товари в описі",
+    comment: "Автотест: сума + ТТН",
+    orderTotal: 1870,
+    ttn: "20450000000000",
     utm: {
-      utm_source: "site",
-      utm_medium: "test",
-      utm_campaign: "lp_crm_comment",
+      utm_source: "google",
+      utm_medium: "cpc",
+      utm_campaign: "spring_sale",
+      utm_term: "tactic pants",
+      utm_content: "banner_a",
     },
     products: [
       {
@@ -78,7 +82,7 @@ async function main() {
   console.log(
     `\n✓ CRM прийняв замовлення ${result.orderId} (site ref ${siteOrderRef}).`
   );
-  console.log("  Перевірте comment: товари ALPHA + бейсболка ×2.");
+  console.log("  Перевірте: сума 1870 грн, ТТН 20450000000000, товари в comment.");
 }
 
 main().catch((err) => {

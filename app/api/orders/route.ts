@@ -10,7 +10,7 @@ import { ENABLE_ONLINE_CARD_PAYMENT } from "@/lib/paymentConfig";
 import { computeOrderTotals, getBulkOrderDiscountAmount } from "@/lib/orderDiscounts";
 import { getBonusPercentForPurchase } from "@/lib/loyalty";
 import { enqueueLpCrmOrder } from "@/lib/lpCrm";
-import { normalizeUtmFromBody } from "@/lib/utmAttribution";
+import { normalizeUtmFromBody, utmToOrderFields } from "@/lib/utmAttribution";
 
 const log = createLogger("POST /api/orders");
 
@@ -327,8 +327,29 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    const pushOrderToLpCrm = (siteOrderRef: string) => {
-      // Позиції сайту — у comment CRM; у products лише службовий дефолтний id.
+    const pushOrderToLpCrm = async (
+      siteOrderRef: string,
+      extras?: { ttn?: string | null; orderTotal?: number | null }
+    ) => {
+      const productIds = [
+        ...new Set(normalizedItems.map((item) => item.product_id)),
+      ];
+      let crmIdByProduct = new Map<number, number>();
+      try {
+        const { prisma: prismaClient } = await import("@/lib/prisma");
+        const rows = await prismaClient.product.findMany({
+          where: { id: { in: productIds } },
+          select: { id: true, crmProductId: true },
+        });
+        crmIdByProduct = new Map(
+          rows
+            .filter((r) => r.crmProductId != null && r.crmProductId > 0)
+            .map((r) => [r.id, r.crmProductId as number])
+        );
+      } catch {
+        /* CRM ids optional */
+      }
+
       enqueueLpCrmOrder({
         siteOrderRef,
         customerName: customer_name,
@@ -339,9 +360,12 @@ export async function POST(req: NextRequest) {
         deliveryMethod: delivery_method,
         paymentType: payment_type,
         comment: comment || null,
+        orderTotal: extras?.orderTotal ?? null,
+        ttn: extras?.ttn ?? null,
         utm: utmAttribution,
         products: normalizedItems.map((item) => ({
           productId: item.product_id,
+          crmProductId: crmIdByProduct.get(item.product_id) ?? null,
           price: Number(item.price),
           count: item.quantity,
           name: item.product_name,
@@ -536,6 +560,7 @@ export async function POST(req: NextRequest) {
     const isPrepayCod = payment_type === "prepay";
     const PUBLIC_URL_FULL = process.env.PUBLIC_URL || process.env.NEXT_PUBLIC_PUBLIC_URL || "http://localhost:3000";
 
+    const utmOrderFields = utmToOrderFields(utmAttribution);
     const orderPayload = {
       user_id: customerUserId,
       customer_name,
@@ -550,6 +575,11 @@ export async function POST(req: NextRequest) {
       loyalty_discount_amount: storedLoyaltyOrBulk > 0 ? storedLoyaltyOrBulk : undefined,
       promo_code_id: promoCodeId ?? undefined,
       promo_discount_amount: promoDiscountAmount > 0 ? promoDiscountAmount : undefined,
+      utm_source: utmOrderFields.utmSource,
+      utm_medium: utmOrderFields.utmMedium,
+      utm_campaign: utmOrderFields.utmCampaign,
+      utm_term: utmOrderFields.utmTerm,
+      utm_content: utmOrderFields.utmContent,
       items: normalizedItems.map(
         ({ product_id, product_name, size, quantity, price, color }) => ({
           product_id,
@@ -655,7 +685,7 @@ export async function POST(req: NextRequest) {
         orderTotal,
       });
 
-      pushOrderToLpCrm(orderId);
+      await pushOrderToLpCrm(orderId, { ttn: ttnNumber, orderTotal });
 
       return NextResponse.json({
         success: true,
@@ -758,7 +788,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      pushOrderToLpCrm(orderId);
+      await pushOrderToLpCrm(orderId, { ttn: ttnNumber, orderTotal });
 
       return NextResponse.json({
         success: true,
@@ -879,7 +909,7 @@ export async function POST(req: NextRequest) {
     });
     await persistNovaPoshtaRefs(monoDbOrderId, npCityRef, npWarehouseRef);
 
-    pushOrderToLpCrm(orderId);
+    // У CRM для Mono — після оплати (webhook), коли вже є ТТН і фінальна сума.
 
     return NextResponse.json({
       success: true,

@@ -1,6 +1,7 @@
 import { phpSerialize } from "@/lib/phpSerialize";
 import type { UtmAttribution } from "@/lib/utmAttribution";
 import { createLogger } from "@/lib/logger";
+import { changeLpCrmOrderAfterCreate } from "@/lib/lpCrmCatalog";
 
 const log = createLogger("lp-crm");
 
@@ -27,13 +28,30 @@ export type LpCrmOrderInput = {
   deliveryMethod?: string | null;
   paymentType?: string | null;
   comment?: string | null;
+  /** Фінальна сума замовлення (з доставкою / знижками). Якщо немає — сума товарів. */
+  orderTotal?: number | null;
+  /** Номер ТТН Нової пошти (якщо вже створено). */
+  ttn?: string | null;
   products: LpCrmOrderProduct[];
   utm?: UtmAttribution;
 };
 
 export type LpCrmResult =
-  | { ok: true; orderId: string; raw: unknown }
+  | {
+      ok: true;
+      orderId: string;
+      /** Внутрішній id картки замовлення в CRM (data[0].id). */
+      crmInternalId?: string;
+      ttnUpdated?: boolean;
+      raw: unknown;
+    }
   | { ok: false; skipped?: boolean; message: string; raw?: unknown };
+
+export type LpCrmProductRow = {
+  product_id: number;
+  price: string;
+  count: string;
+};
 
 function env(name: string): string {
   return (process.env[name] || "").trim();
@@ -84,26 +102,62 @@ function mapPaymentId(paymentType?: string | null): string {
   return "";
 }
 
-function buildProductsPayload(products: LpCrmOrderProduct[]) {
-  // CRM вимагає products[]; реальні позиції йдуть у comment.
-  // Один службовий рядок з дефолтним ID + сумою, щоб не плодити невідомі id.
-  const fallback = Number(env("LP_CRM_DEFAULT_PRODUCT_ID") || "1");
-  const defaultId = Number.isFinite(fallback) && fallback > 0 ? fallback : 1;
-  const total = products.reduce(
+function roundMoney(value: number): number {
+  return Math.round(Number(value) * 100) / 100;
+}
+
+function productsSubtotal(products: LpCrmOrderProduct[]): number {
+  return products.reduce(
     (sum, p) => sum + Number(p.price || 0) * Math.max(1, Number(p.count) || 1),
     0
   );
-  const count = products.reduce(
-    (sum, p) => sum + Math.max(1, Math.round(Number(p.count) || 1)),
-    0
-  );
-  return [
-    {
-      product_id: defaultId,
-      price: String(Math.round(total * 100) / 100),
-      count: String(Math.max(1, count)),
-    },
-  ];
+}
+
+/**
+ * CRM рахує суму як sum(price × count) по рядках (Landing page API).
+ * product_id — лише з каталогу LP-CRM (crmProductId або LP_CRM_DEFAULT_PRODUCT_ID).
+ * ID товару з БД сайту НЕ підставляємо: CRM тоді не знаходить товар і сума = 0.
+ */
+export function buildProductsPayload(
+  products: LpCrmOrderProduct[],
+  orderTotal?: number | null
+): LpCrmProductRow[] {
+  const fallback = Number(env("LP_CRM_DEFAULT_PRODUCT_ID") || "1");
+  const defaultId = Number.isFinite(fallback) && fallback > 0 ? fallback : 1;
+  const goods = productsSubtotal(products);
+  const target =
+    orderTotal != null && Number.isFinite(Number(orderTotal)) && Number(orderTotal) > 0
+      ? Number(orderTotal)
+      : goods;
+  const factor = goods > 0 ? target / goods : 1;
+
+  const rows: LpCrmProductRow[] = products.map((p) => {
+    const crmId = Number(p.crmProductId);
+    const productId =
+      Number.isFinite(crmId) && crmId > 0 ? crmId : defaultId;
+    const count = Math.max(1, Math.round(Number(p.count) || 1));
+    const unit = roundMoney(Number(p.price || 0) * factor);
+    return {
+      product_id: productId,
+      price: String(unit),
+      count: String(count),
+    };
+  });
+
+  // Якщо через округлення сума розійшлась — підправити ціну першого рядка.
+  if (rows.length > 0) {
+    const summed = rows.reduce(
+      (s, r) => s + Number(r.price) * Number(r.count),
+      0
+    );
+    const delta = roundMoney(target - summed);
+    if (Math.abs(delta) >= 0.01) {
+      const firstCount = Math.max(1, Number(rows[0].count) || 1);
+      rows[0].price = String(roundMoney(Number(rows[0].price) + delta / firstCount));
+    }
+  }
+
+  return rows;
 }
 
 function resolveCrmSiteHost(): { host: string; base: string } {
@@ -154,21 +208,47 @@ function buildComment(input: LpCrmOrderInput): string {
     ].filter(Boolean);
     lines.push(`• ${bits.join(" · ")}`);
   }
-  const total = input.products.reduce(
-    (sum, p) => sum + Number(p.price || 0) * Math.max(1, Number(p.count) || 1),
-    0
-  );
-  lines.push(`Сума товарів: ${Math.round(total * 100) / 100} грн`);
+  const goodsTotal = roundMoney(productsSubtotal(input.products));
+  const orderTotal =
+    input.orderTotal != null && Number.isFinite(Number(input.orderTotal))
+      ? roundMoney(Number(input.orderTotal))
+      : goodsTotal;
+  lines.push(`Сума товарів: ${goodsTotal} грн`);
+  lines.push(`Сума замовлення: ${orderTotal} грн`);
+  if (input.ttn?.trim()) lines.push(`ТТН: ${input.ttn.trim()}`);
   lines.push("");
   lines.push(`Сайт-замовлення: ${input.siteOrderRef}`);
   lines.push(`Джерело: ${sitePublicUrl()}`);
   if (input.deliveryMethod) lines.push(`Доставка: ${input.deliveryMethod}`);
   if (input.paymentType) lines.push(`Оплата: ${input.paymentType}`);
+  const utm = input.utm || {};
+  const utmBits = [
+    utm.utm_source ? `source=${utm.utm_source}` : null,
+    utm.utm_medium ? `medium=${utm.utm_medium}` : null,
+    utm.utm_campaign ? `campaign=${utm.utm_campaign}` : null,
+    utm.utm_term ? `term=${utm.utm_term}` : null,
+    utm.utm_content ? `content=${utm.utm_content}` : null,
+  ].filter(Boolean);
+  if (utmBits.length) lines.push(`UTM: ${utmBits.join(" · ")}`);
   if (input.comment?.trim()) {
     lines.push("");
     lines.push(`Коментар клієнта: ${input.comment.trim()}`);
   }
   return lines.join("\n").slice(0, 1900);
+}
+
+function extractCrmInternalId(raw: unknown): string | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const data = (raw as { data?: unknown }).data;
+  if (Array.isArray(data) && data[0] && typeof data[0] === "object") {
+    const id = (data[0] as { id?: unknown }).id;
+    if (id != null && String(id).trim()) return String(id).trim();
+  }
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const id = (data as { id?: unknown }).id;
+    if (id != null && String(id).trim()) return String(id).trim();
+  }
+  return undefined;
 }
 
 function formatCrmMessage(message: unknown): string {
@@ -204,9 +284,17 @@ export async function sendOrderToLpCrm(
   }
 
   const crmOrderId = generateLpCrmOrderId();
+  const orderTotal =
+    input.orderTotal != null && Number.isFinite(Number(input.orderTotal))
+      ? roundMoney(Number(input.orderTotal))
+      : roundMoney(productsSubtotal(input.products));
+  const ttn = input.ttn?.trim() || "";
+
   // Важливо: PHP-serialize БЕЗ попереднього encodeURIComponent —
   // URLSearchParams закодує один раз (як curl --data-urlencode).
-  const productsSerialized = phpSerialize(buildProductsPayload(input.products));
+  const productsSerialized = phpSerialize(
+    buildProductsPayload(input.products, orderTotal)
+  );
   const senderSerialized = phpSerialize(buildSenderPayload(input.siteOrderRef));
 
   const deliveryAddress = [input.city, input.postOffice]
@@ -224,7 +312,11 @@ export async function sendOrderToLpCrm(
   body.set("bayer_name", input.customerName.trim());
   body.set("phone", input.phone.trim());
   if (input.email?.trim()) body.set("email", input.email.trim());
-  body.set("comment", buildComment(input));
+  const ttnFallbackInComment = Boolean(ttn && !env("LP_CRM_OUTGOING_API_KEY"));
+  body.set(
+    "comment",
+    buildComment({ ...input, orderTotal, ttn: ttnFallbackInComment ? ttn : null })
+  );
   const delivery = mapDeliveryId(input.deliveryMethod);
   if (delivery) body.set("delivery", delivery);
   if (deliveryAddress) body.set("delivery_adress", deliveryAddress);
@@ -242,12 +334,18 @@ export async function sendOrderToLpCrm(
           p.size || null,
           p.color || null,
           `×${p.count}`,
+          p.price != null ? `${p.price} грн` : null,
         ].filter(Boolean);
         return bits.join(" ");
       })
       .join("; ")
       .slice(0, 250)
   );
+  body.set("additional_4", `${orderTotal}`);
+  // addNewOrder не має офіційного поля ttn — після створення оновлюємо через changeOrder.
+  if (ttn) {
+    body.set("ttn", ttn);
+  }
 
   const utm = input.utm || {};
   if (utm.utm_source) body.set("utm_source", utm.utm_source);
@@ -283,8 +381,29 @@ export async function sendOrderToLpCrm(
         : "";
 
     if (res.ok && status === "ok") {
+      const crmInternalId = extractCrmInternalId(json);
+      let ttnUpdated: boolean | undefined;
+      if (ttn) {
+        const upd = await changeLpCrmOrderAfterCreate({
+          crmInternalId,
+          crmOrderId,
+          ttn,
+        });
+        ttnUpdated = upd.ok;
+        if (!upd.ok && !upd.skipped) {
+          log.warn(
+            `LP-CRM TTN not saved for ${crmOrderId}: ${upd.message} (додайте LP_CRM_OUTGOING_API_KEY)`
+          );
+        }
+      }
       log.info(`Order ${input.siteOrderRef} → LP-CRM ${crmOrderId}`);
-      return { ok: true, orderId: crmOrderId, raw: json };
+      return {
+        ok: true,
+        orderId: crmOrderId,
+        crmInternalId,
+        ttnUpdated,
+        raw: json,
+      };
     }
 
     const message =

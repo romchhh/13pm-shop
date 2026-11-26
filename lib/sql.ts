@@ -1318,6 +1318,11 @@ type OrderInput = {
   loyalty_discount_amount?: number;
   promo_code_id?: number | null;
   promo_discount_amount?: number | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_term?: string | null;
+  utm_content?: string | null;
   items: {
     product_id: number;
     product_name?: string | null;
@@ -1409,6 +1414,11 @@ export async function sqlPostOrder(order: OrderInput) {
       loyaltyDiscountAmount?: number;
       promoCodeId?: number;
       promoDiscountAmount?: number;
+      utmSource?: string | null;
+      utmMedium?: string | null;
+      utmCampaign?: string | null;
+      utmTerm?: string | null;
+      utmContent?: string | null;
     } = {};
 
     if (bonusSpent > 0) {
@@ -1421,12 +1431,39 @@ export async function sqlPostOrder(order: OrderInput) {
       discountData.promoCodeId = promoCodeId;
       discountData.promoDiscountAmount = promoDiscount;
     }
+    if (order.utm_source) discountData.utmSource = order.utm_source;
+    if (order.utm_medium) discountData.utmMedium = order.utm_medium;
+    if (order.utm_campaign) discountData.utmCampaign = order.utm_campaign;
+    if (order.utm_term) discountData.utmTerm = order.utm_term;
+    if (order.utm_content) discountData.utmContent = order.utm_content;
 
     if (Object.keys(discountData).length > 0) {
-      await tx.order.update({
-        where: { id: createdId },
-        data: discountData,
-      });
+      try {
+        await tx.order.update({
+          where: { id: createdId },
+          data: discountData,
+        });
+      } catch (utmErr) {
+        const utmMsg = String((utmErr as Error).message ?? "");
+        if (utmMsg.includes("utm_") && utmMsg.includes("does not exist")) {
+          const {
+            utmSource: _s,
+            utmMedium: _m,
+            utmCampaign: _c,
+            utmTerm: _t,
+            utmContent: _x,
+            ...withoutUtm
+          } = discountData;
+          if (Object.keys(withoutUtm).length > 0) {
+            await tx.order.update({
+              where: { id: createdId },
+              data: withoutUtm,
+            });
+          }
+        } else {
+          throw utmErr;
+        }
+      }
     }
 
     if (promoCodeId != null && promoDiscount > 0) {

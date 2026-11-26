@@ -91,14 +91,65 @@ export function getStoredUtmAttribution(): UtmAttribution {
   }
 }
 
-/** Нормалізація UTM з тіла API (сервер). */
+const UTM_CAMEL: Record<(typeof UTM_KEYS)[number], string> = {
+  utm_source: "utmSource",
+  utm_medium: "utmMedium",
+  utm_campaign: "utmCampaign",
+  utm_term: "utmTerm",
+  utm_content: "utmContent",
+};
+
+/** Нормалізація UTM з тіла API (сервер). Підтримує snake_case і camelCase. */
 export function normalizeUtmFromBody(body: unknown): UtmAttribution {
   if (!body || typeof body !== "object") return {};
   const src = body as Record<string, unknown>;
   const out: UtmAttribution = {};
   for (const key of UTM_KEYS) {
-    const v = clean(typeof src[key] === "string" ? src[key] : undefined);
-    if (v) out[key] = v;
+    const snake = clean(typeof src[key] === "string" ? src[key] : undefined);
+    const camelKey = UTM_CAMEL[key];
+    const camel = clean(
+      typeof src[camelKey] === "string" ? (src[camelKey] as string) : undefined
+    );
+    if (snake) out[key] = snake;
+    else if (camel) out[key] = camel;
   }
+  return out;
+}
+
+export function utmAttributionIsEmpty(utm?: UtmAttribution | null): boolean {
+  if (!utm) return true;
+  return !UTM_KEYS.some((key) => Boolean(utm[key]));
+}
+
+/** Для збереження в Prisma / читання з Order. */
+export function utmToOrderFields(utm?: UtmAttribution | null): {
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  utmTerm: string | null;
+  utmContent: string | null;
+} {
+  return {
+    utmSource: utm?.utm_source ?? null,
+    utmMedium: utm?.utm_medium ?? null,
+    utmCampaign: utm?.utm_campaign ?? null,
+    utmTerm: utm?.utm_term ?? null,
+    utmContent: utm?.utm_content ?? null,
+  };
+}
+
+export function utmFromOrderFields(order: {
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  utmTerm?: string | null;
+  utmContent?: string | null;
+}): UtmAttribution {
+  const out: UtmAttribution = {};
+  if (order.utmSource) out.utm_source = order.utmSource;
+  if (order.utmMedium) out.utm_medium = order.utmMedium;
+  if (order.utmCampaign) out.utm_campaign = order.utmCampaign;
+  if (order.utmTerm) out.utm_term = order.utmTerm;
+  if (order.utmContent) out.utm_content = order.utmContent;
   return out;
 }

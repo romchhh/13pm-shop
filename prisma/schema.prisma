@@ -252,6 +252,11 @@ model Order {
   novaPoshtaTtn String?    @map("nova_poshta_ttn") // Номер накладної Нової пошти
   novaPoshtaCityRef String? @map("nova_poshta_city_ref")
   novaPoshtaWarehouseRef String? @map("nova_poshta_warehouse_ref")
+  utmSource    String?     @map("utm_source")
+  utmMedium    String?     @map("utm_medium")
+  utmCampaign  String?     @map("utm_campaign")
+  utmTerm      String?     @map("utm_term")
+  utmContent   String?     @map("utm_content")
   createdAt    DateTime    @default(now()) @map("created_at")
   
   user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)

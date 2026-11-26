@@ -283,3 +283,51 @@ export async function addLpCrmSite(
   }
   return last;
 }
+
+export type ChangeLpCrmOrderInput = {
+  crmInternalId?: string | null;
+  crmOrderId: string;
+  ttn: string;
+};
+
+/**
+ * Поле «ТТН» в картці замовлення — через changeOrder + вихідний API-ключ.
+ * addNewOrder приймає ttn, але в UI поле залишається порожнім.
+ */
+export async function changeLpCrmOrderAfterCreate(
+  input: ChangeLpCrmOrderInput
+): Promise<LpCrmApiResult<{ ttn?: string }> & { skipped?: boolean }> {
+  const ttn = input.ttn.replace(/\D/g, "").trim();
+  if (!ttn) {
+    return { ok: false, message: "Порожній номер ТТН" };
+  }
+
+  const outgoing = env("LP_CRM_OUTGOING_API_KEY");
+  if (!outgoing) {
+    return {
+      ok: false,
+      skipped: true,
+      message:
+        "LP_CRM_OUTGOING_API_KEY не задано — ТТН лише в коментарі; додайте вихідний ключ з Налаштування → Система",
+    };
+  }
+
+  const fields: Record<string, string> = {
+    order_id: input.crmOrderId,
+    ttn,
+    TTN: ttn,
+    delivery_ttn: ttn,
+    nova_poshta_ttn: ttn,
+  };
+  const internalId = input.crmInternalId?.trim();
+  if (internalId) {
+    fields.id = internalId;
+  }
+
+  const result = await postCrm("changeOrder.html", fields);
+  if (result.ok) {
+    log.info(`LP-CRM order ${input.crmOrderId} TTN → ${ttn}`);
+    return { ok: true, data: { ttn }, raw: result.raw };
+  }
+  return result;
+}

@@ -20,7 +20,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        allow: ["/", "/feed/"],
         disallow: PRIVATE_PATHS,
       },
       {
@@ -33,11 +33,31 @@ export default function robots(): MetadataRoute.Robots {
         allow: ["/", "/api/images/"],
         disallow: PRIVATE_PATHS.filter((p) => p !== "/api/"),
       },
-      { userAgent: "GPTBot", allow: "/", disallow: ["/admin/", "/api/", "/cart", "/final"] },
-      { userAgent: "ChatGPT-User", allow: "/", disallow: ["/admin/", "/api/", "/cart", "/final"] },
-      { userAgent: "OAI-SearchBot", allow: "/", disallow: ["/admin/", "/api/", "/cart", "/final"] },
-      { userAgent: "ClaudeBot", allow: "/", disallow: ["/admin/", "/api/", "/cart", "/final"] },
-      { userAgent: "PerplexityBot", allow: "/", disallow: ["/admin/", "/api/", "/cart", "/final"] },
+      {
+        userAgent: "GPTBot",
+        allow: ["/", "/feed/"],
+        disallow: ["/admin/", "/api/", "/cart", "/final"],
+      },
+      {
+        userAgent: "ChatGPT-User",
+        allow: ["/", "/feed/"],
+        disallow: ["/admin/", "/api/", "/cart", "/final"],
+      },
+      {
+        userAgent: "OAI-SearchBot",
+        allow: ["/", "/feed/"],
+        disallow: ["/admin/", "/api/", "/cart", "/final"],
+      },
+      {
+        userAgent: "ClaudeBot",
+        allow: ["/", "/feed/"],
+        disallow: ["/admin/", "/api/", "/cart", "/final"],
+      },
+      {
+        userAgent: "PerplexityBot",
+        allow: ["/", "/feed/"],
+        disallow: ["/admin/", "/api/", "/cart", "/final"],
+      },
     ],
     host: new URL(baseUrl).host,
     sitemap: `${baseUrl}/sitemap.xml`,

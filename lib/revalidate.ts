@@ -7,6 +7,7 @@ import { revalidateTag } from 'next/cache';
 export async function revalidateProducts() {
   'use server';
   revalidateTag('products', {});
+  revalidateTag('catalog-feed', {});
 }
 
 /**
@@ -16,6 +17,7 @@ export async function revalidateProducts() {
 export async function revalidateCategories() {
   'use server';
   revalidateTag('categories', {});
+  revalidateTag('catalog-feed', {});
 }
 
 /**
@@ -25,4 +27,5 @@ export async function revalidateAll() {
   'use server';
   revalidateTag('products', {});
   revalidateTag('categories', {});
+  revalidateTag('catalog-feed', {});
 }

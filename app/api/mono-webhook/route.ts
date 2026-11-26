@@ -4,6 +4,8 @@ import { sendOrderNotification } from "@/lib/telegram";
 import { sendOrderConfirmationEmail } from "@/lib/orderConfirmationEmail";
 import { summarizeOrderAmounts } from "@/lib/orderAmounts";
 import { creditBonusesForPaidOrder } from "@/lib/loyalty";
+import { enqueueLpCrmOrder } from "@/lib/lpCrm";
+import { utmFromOrderFields } from "@/lib/utmAttribution";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
         promoCode: { select: { code: true } },
         items: {
           include: {
-            product: { select: { name: true } },
+            product: { select: { name: true, crmProductId: true } },
           },
         },
       },
@@ -233,6 +235,34 @@ export async function POST(req: NextRequest) {
       } catch (e) {
         console.error("[Mono webhook] Order confirmation email error:", e);
       }
+    }
+
+    try {
+      enqueueLpCrmOrder({
+        siteOrderRef: order.merchantReference || order.invoiceId,
+        customerName: order.customerName,
+        phone: order.phoneNumber,
+        email: order.email,
+        city: order.city,
+        postOffice: order.postOffice,
+        deliveryMethod: order.deliveryMethod,
+        paymentType: order.paymentType,
+        comment: order.comment,
+        orderTotal: orderAmounts.orderTotal,
+        ttn: ttnNumber,
+        utm: utmFromOrderFields(order),
+        products: order.items.map((item) => ({
+          productId: item.productId ?? 0,
+          crmProductId: item.product?.crmProductId ?? null,
+          price: Number(item.price),
+          count: item.quantity,
+          name: item.productName ?? item.product?.name ?? null,
+          size: item.size,
+          color: item.color,
+        })),
+      });
+    } catch (e) {
+      console.warn("[Mono webhook] LP-CRM enqueue failed:", e);
     }
 
     return NextResponse.json({ received: true });
