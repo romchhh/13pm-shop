@@ -1,8 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { availableStockForSize, canFulfillSizeQuantity } from "@/lib/productStock";
+import { runStockChecks, type StockCheckItem } from "@/lib/checkStockApi";
 
-const DEFAULT_SIZE = "—";
+export async function GET(request: NextRequest) {
+  try {
+    const productId = Number(request.nextUrl.searchParams.get("product_id"));
+    const quantity = Number(request.nextUrl.searchParams.get("quantity") || "1");
+    const size = request.nextUrl.searchParams.get("size") ?? undefined;
+
+    if (!Number.isFinite(productId) || productId <= 0) {
+      return NextResponse.json(
+        { error: "product_id обовʼязковий (число)" },
+        { status: 400 }
+      );
+    }
+    if (!Number.isFinite(quantity) || quantity < 1) {
+      return NextResponse.json(
+        { error: "quantity має бути ≥ 1" },
+        { status: 400 }
+      );
+    }
+
+    const items: StockCheckItem[] = [
+      { product_id: productId, size, quantity: Math.round(quantity) },
+    ];
+    const { stockChecks, insufficientItems } = await runStockChecks(items);
+
+    return NextResponse.json({
+      success: insufficientItems.length === 0,
+      stockChecks,
+      insufficient: insufficientItems,
+    });
+  } catch (error) {
+    console.error("Error checking stock (GET):", error);
+    return NextResponse.json({ error: "Failed to check stock" }, { status: 500 });
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,54 +45,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Items must be an array" }, { status: 400 });
     }
 
-    const stockChecks = await Promise.all(
-      items.map(
-        async (item: { product_id: number; size?: string; quantity: number }) => {
-          const product = await prisma.product.findUnique({
-            where: { id: item.product_id },
-            select: {
-              stock: true,
-              inStock: true,
-              sizeVariants: true,
-              isKit: true,
-              kitOptions: true,
-            },
-          });
-
-          const requestedQuantity = item.quantity;
-          const size = item.size ?? DEFAULT_SIZE;
-          const productRow = product
-            ? {
-                stock: product.stock,
-                inStock: product.inStock,
-                sizeVariants: product.sizeVariants,
-                isKit: product.isKit,
-                kitOptions: product.kitOptions,
-              }
-            : null;
-
-          const availableStock = productRow ? availableStockForSize(productRow, size) : 0;
-
-          return {
-            product_id: item.product_id,
-            size,
-            requested: requestedQuantity,
-            available: availableStock,
-            sufficient: productRow
-              ? canFulfillSizeQuantity(productRow, size, requestedQuantity)
-              : false,
-          };
-        }
-      )
+    const parsed: StockCheckItem[] = items.map(
+      (item: { product_id: number; size?: string; quantity: number }) => ({
+        product_id: item.product_id,
+        size: item.size,
+        quantity: item.quantity,
+      })
     );
 
-    const insufficientItems = stockChecks.filter((check) => !check.sufficient);
+    const { stockChecks, insufficientItems } = await runStockChecks(parsed);
 
     if (insufficientItems.length > 0) {
       return NextResponse.json(
         {
           error:
             "Один або кілька товарів зараз недоступні. Оновіть кошик і спробуйте ще раз.",
+          stockChecks,
+          insufficient: insufficientItems,
         },
         { status: 400 }
       );

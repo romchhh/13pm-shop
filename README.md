@@ -71,6 +71,20 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Залежності на VPS (production)
+
+**Не виконуйте** `npm audit fix --force` — воно піднімає Prisma 7, Zod 4, next-auth beta тощо і ламає збірку.
+
+Після `git pull`:
+
+```bash
+rm -rf node_modules
+npm ci
+npm run build
+```
+
+Допустимо лише `npm audit fix` **без** `--force`, якщо npm не пропонує major-оновлення. Критичні версії зафіксовані в `package.json` + `overrides` (Prisma **6.19.3**, Next **16.4.6**, Zod **3.25.76**, next-auth **5.0.0-beta.32**).
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
@@ -91,4 +105,12 @@ CHAT_ID="?"
 NOVA_POSHTA_API_KEY="?" (опційно; міста та відділення працюють і без ключа)
 NEXT_PUBLIC_MONO_TOKEN="?" (Monobank еквайринг)
 PUBLIC_URL="https://13pm.com.ua"
-# Публічний JSON-каталог для AI: /feed/catalog
+SITE_AGENT_API_KEY="..." # openssl rand -hex 24; див. /docs/api
+
+## HTTP API (агент / інтеграції)
+
+- Документація (люди): `/docs/api`
+- Специфікація (JSON): `/api/docs`
+- Каталог: `/feed/catalog`
+- Магазин і контакти: `GET /api/store`
+- Пошук замовлення: `GET /api/orders/lookup?phone=…` з `Authorization: Bearer <SITE_AGENT_API_KEY>`

@@ -313,6 +313,11 @@ async function loadCatalogFeedUncached() {
     endpoints: {
       self: absoluteUrl(CATALOG_FEED_PATH),
       catalog_page: absoluteUrl("/catalog"),
+      api_documentation: absoluteUrl("/docs/api"),
+      api_spec: absoluteUrl("/api/docs"),
+      store: absoluteUrl("/api/store"),
+      health: absoluteUrl("/api/health"),
+      order_lookup: absoluteUrl("/api/orders/lookup"),
       product_url_template: `${base}/product/{slug_or_id}`,
       category_url_template: `${base}/catalog/{slug}`,
     },
