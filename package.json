@@ -32,6 +32,7 @@
     "check-vitals": "echo 'Run lighthouse audit after deployment'",
     "test-np-ttn": "ts-node --project tsconfig.scripts.json scripts/test-nova-poshta-ttn.ts",
     "diagnose:ttn": "ts-node --project tsconfig.scripts.json scripts/diagnose-ttn-server.ts",
+    "retry:ttn": "ts-node --project tsconfig.scripts.json scripts/retry-missing-ttn.ts",
     "test-lp-crm": "ts-node --project tsconfig.scripts.json scripts/test-lp-crm.ts",
     "sync-lp-crm": "ts-node --project tsconfig.scripts.json scripts/sync-lp-crm-catalog.ts",
     "deps:ci": "npm ci",
