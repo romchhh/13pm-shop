@@ -435,6 +435,15 @@ export default function FinalCard() {
       return;
     }
 
+    // Без Ref зі списку НП сервер часто не створює ТТН (повна назва відділення не шукається в API).
+    if (deliveryMethod === "nova_poshta_branch" && (!cityRef.trim() || !warehouseRef.trim())) {
+      setError(
+        "Оберіть місто та відділення зі списку підказок Нової Пошти (не лише введіть текст вручну)."
+      );
+      setLoading(false);
+      return;
+    }
+
     if (items.length === 0) {
       setError("Ваш кошик порожній.");
       setLoading(false);

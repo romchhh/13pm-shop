@@ -249,16 +249,30 @@ async function npRequest<T>(
 type NpCityRow = { Ref: string; Description: string };
 type NpWarehouseRow = { Ref: string; Description: string; CityRef?: string };
 
+function isNpRateLimited(resp: NpApiResponse<unknown>): boolean {
+  return (resp.errors || []).some((e) =>
+    /to many requests|too many requests/i.test(String(e))
+  );
+}
+
 async function resolveCityRefByName(cityName: string): Promise<string | null> {
   const name = cityName.trim();
   if (!name) return null;
-  const resp = await npRequest<NpCityRow[]>("Address", "getCities", {
+  let resp = await npRequest<NpCityRow[]>("Address", "getCities", {
     FindByString: name,
     Limit: 20,
   });
+  if (isNpRateLimited(resp)) {
+    await new Promise((r) => setTimeout(r, 1100));
+    resp = await npRequest<NpCityRow[]>("Address", "getCities", {
+      FindByString: name,
+      Limit: 20,
+    });
+  }
   if (!resp.success || !resp.data?.length) return null;
   const exact =
     resp.data.find((c) => c.Description?.toLowerCase() === name.toLowerCase()) ??
+    resp.data.find((c) => c.Description?.toLowerCase().startsWith(name.toLowerCase())) ??
     resp.data[0];
   return exact?.Ref ?? null;
 }
@@ -332,11 +346,21 @@ async function resolveWarehouseRefByText(
   if (!queries.length) return null;
 
   for (const findBy of queries) {
-    const resp = await npRequest<NpWarehouseLookupRow[]>("Address", "getWarehouses", {
+    let resp = await npRequest<NpWarehouseLookupRow[]>("Address", "getWarehouses", {
       CityRef: cityRef,
       FindByString: findBy,
       Limit: 50,
     });
+
+    if (isNpRateLimited(resp)) {
+      await new Promise((r) => setTimeout(r, 1100));
+      resp = await npRequest<NpWarehouseLookupRow[]>("Address", "getWarehouses", {
+        CityRef: cityRef,
+        FindByString: findBy,
+        Limit: 50,
+      });
+    }
+
     if (!resp.success || !resp.data?.length) continue;
     const picked = pickWarehouseFromList(resp.data, warehouseText);
     if (picked?.Ref) return picked.Ref;
