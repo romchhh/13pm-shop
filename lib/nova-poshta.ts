@@ -263,22 +263,85 @@ async function resolveCityRefByName(cityName: string): Promise<string | null> {
   return exact?.Ref ?? null;
 }
 
+type NpWarehouseLookupRow = NpWarehouseRow & { Number?: string };
+
+/**
+ * NP FindByString часто повертає 0 на повну назву з checkout
+ * («Відділення №1 (до 30 кг…): вул.…»). Шукаємо за номером / вулицею.
+ */
+function warehouseSearchQueries(warehouseText: string): string[] {
+  const q = warehouseText.trim();
+  if (!q) return [];
+  const queries: string[] = [];
+  const push = (s: string | null | undefined) => {
+    const t = (s || "").trim();
+    if (t && !queries.includes(t)) queries.push(t);
+  };
+
+  push(q);
+
+  const numMatch = q.match(/(?:№|No\.?\s*|N\s*)(\d{1,4})\b/i) || q.match(/\b(\d{1,4})\b/);
+  if (numMatch?.[1]) push(numMatch[1]);
+
+  const afterColon = q.includes(":") ? q.split(":").slice(1).join(":").trim() : "";
+  if (afterColon) {
+    push(afterColon);
+    // «вул. Пирогівський шлях, 135» → «Пирогівський шлях»
+    const street = afterColon
+      .replace(/^(вул\.|просп\.|пл\.|бул\.|пров\.)\s*/i, "")
+      .split(",")[0]
+      ?.trim();
+    push(street);
+  }
+
+  return queries;
+}
+
+function pickWarehouseFromList(
+  rows: NpWarehouseLookupRow[],
+  warehouseText: string
+): NpWarehouseLookupRow | null {
+  if (!rows.length) return null;
+  const q = warehouseText.trim().toLowerCase();
+  const numMatch = warehouseText.match(/(?:№|No\.?\s*|N\s*)(\d{1,4})\b/i);
+  const wantNum = numMatch?.[1];
+
+  const exactDesc = rows.find((w) => w.Description?.toLowerCase() === q);
+  if (exactDesc) return exactDesc;
+
+  if (wantNum) {
+    const byNumber = rows.find((w) => String(w.Number ?? "") === wantNum);
+    if (byNumber) return byNumber;
+    const byDescNum = rows.find((w) =>
+      new RegExp(`(?:№|No\\.?)\\s*${wantNum}\\b`, "i").test(w.Description || "")
+    );
+    if (byDescNum) return byDescNum;
+  }
+
+  const partial = rows.find((w) =>
+    (w.Description || "").toLowerCase().includes(q.slice(0, 40))
+  );
+  return partial ?? rows[0] ?? null;
+}
+
 async function resolveWarehouseRefByText(
   cityRef: string,
   warehouseText: string
 ): Promise<string | null> {
-  const q = warehouseText.trim();
-  if (!q) return null;
-  const resp = await npRequest<NpWarehouseRow[]>("Address", "getWarehouses", {
-    CityRef: cityRef,
-    FindByString: q,
-    Limit: 20,
-  });
-  if (!resp.success || !resp.data?.length) return null;
-  const exact =
-    resp.data.find((w) => w.Description?.toLowerCase() === q.toLowerCase()) ??
-    resp.data[0];
-  return exact?.Ref ?? null;
+  const queries = warehouseSearchQueries(warehouseText);
+  if (!queries.length) return null;
+
+  for (const findBy of queries) {
+    const resp = await npRequest<NpWarehouseLookupRow[]>("Address", "getWarehouses", {
+      CityRef: cityRef,
+      FindByString: findBy,
+      Limit: 50,
+    });
+    if (!resp.success || !resp.data?.length) continue;
+    const picked = pickWarehouseFromList(resp.data, warehouseText);
+    if (picked?.Ref) return picked.Ref;
+  }
+  return null;
 }
 
 function splitFullName(fullName: string): {
