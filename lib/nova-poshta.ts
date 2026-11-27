@@ -675,6 +675,13 @@ export async function createNovaPoshtaTtn(
       ? Math.round(params.afterpaymentOnGoodsCost)
       : null;
 
+  const weight = params.weight ?? "1";
+  const volumeGeneral = params.volumeGeneral ?? "0.0004";
+  // Габарити одного місця (см) для одягу — NP вимагає OptionsSeat (помилка «OptionsSeat is empty»).
+  const seatWidth = process.env.NOVA_POSHTA_SEAT_WIDTH_CM?.trim() || "23";
+  const seatLength = process.env.NOVA_POSHTA_SEAT_LENGTH_CM?.trim() || "18";
+  const seatHeight = process.env.NOVA_POSHTA_SEAT_HEIGHT_CM?.trim() || "6";
+
   const baseProperties: Record<string, unknown> = {
     Sender: process.env.NOVA_POSHTA_SENDER_REF,
     CitySender: process.env.NOVA_POSHTA_CITY_SENDER_REF,
@@ -683,14 +690,24 @@ export async function createNovaPoshtaTtn(
     SendersPhone: senderPhone,
     RecipientsPhone: recipientPhone,
     RecipientName: params.recipientName.trim(),
+    RecipientType: "PrivatePerson",
     ServiceType: serviceType,
     PaymentMethod: process.env.NOVA_POSHTA_PAYMENT_METHOD?.trim() || "Cash",
     PayerType: process.env.NOVA_POSHTA_PAYER_TYPE?.trim() || "Recipient",
     Cost: String(Math.max(1, Math.round(params.cost))),
     SeatsAmount: "1",
     CargoType: process.env.NOVA_POSHTA_CARGO_TYPE?.trim() || "Parcel",
-    Weight: params.weight ?? "1",
-    VolumeGeneral: params.volumeGeneral ?? "0.0004",
+    Weight: weight,
+    VolumeGeneral: volumeGeneral,
+    OptionsSeat: [
+      {
+        volumetricVolume: volumeGeneral,
+        volumetricWidth: seatWidth,
+        volumetricLength: seatLength,
+        volumetricHeight: seatHeight,
+        weight,
+      },
+    ],
     Recipient: ensured.recipientRef,
     ContactRecipient: ensured.contactRef,
     CityRecipient: cityRef,
@@ -730,6 +747,11 @@ export async function createNovaPoshtaTtn(
       const lower = lastError.toLowerCase();
       const retryDescription = lower.includes("description");
       const retryDateTime = lower.includes("datetime");
+
+      // OptionsSeat / RecipientType — не ретраїмо по description/date, одразу віддаємо
+      if (lower.includes("optionsseat") && !methodProperties.OptionsSeat) {
+        return { error: lastError };
+      }
 
       if (!retryDescription && !retryDateTime) {
         return { error: lastError };
