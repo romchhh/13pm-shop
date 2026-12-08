@@ -870,6 +870,7 @@ export default function ProductClient({ product }: ProductClientProps) {
             <LoginModal
               isOpen={loginOpen}
               onClose={() => setLoginOpen(false)}
+              redirectAfterLogin="/profile"
               initialMode="register"
             />
 

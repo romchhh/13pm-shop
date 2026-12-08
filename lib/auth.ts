@@ -11,6 +11,9 @@ export const authConfig: NextAuthConfig = {
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID || "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+      // Якщо email уже є (реєстрація з паролем / гість із замовлення) —
+      // прив’язати Google до існуючого User замість OAuthAccountNotLinked.
+      allowDangerousEmailAccountLinking: true,
     }),
     Credentials({
       name: "credentials",

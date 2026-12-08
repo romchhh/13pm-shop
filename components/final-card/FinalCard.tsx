@@ -1625,7 +1625,7 @@ export default function FinalCard() {
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
-        redirectAfterLogin="/final"
+        redirectAfterLogin="/profile"
       />
     </section>
   );

@@ -333,9 +333,7 @@ export default function OneClickOrderModal({
       <LoginModal
         isOpen={loginOpen}
         onClose={() => setLoginOpen(false)}
-        redirectAfterLogin={
-          typeof window !== "undefined" ? window.location.pathname : "/catalog"
-        }
+        redirectAfterLogin="/profile"
         initialMode="register"
       />
     </div>

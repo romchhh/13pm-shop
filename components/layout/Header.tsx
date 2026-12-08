@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import BrandLogo from "./BrandLogo";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useAppContext } from "@/lib/GeneralProvider";
 import { useBasket } from "@/lib/BasketProvider";
@@ -164,12 +164,38 @@ export default function Header() {
   } = useAppContext();
 
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, status: authStatus } = useSession();
   const { items } = useBasket();
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const { count: favoritesCount } = useFavorites();
   const { categories } = useCategories();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [authModalError, setAuthModalError] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("error");
+    if (!err) return;
+
+    const messages: Record<string, string> = {
+      OAuthAccountNotLinked:
+        "Цей email уже є в системі. Увійдіть через пароль або натисніть Google ще раз — акаунти буде пов’язано.",
+      OAuthSignin: "Не вдалося почати вхід через Google. Спробуйте ще раз.",
+      OAuthCallback: "Помилка відповіді Google. Спробуйте ще раз.",
+      AccessDenied: "Доступ відхилено. Спробуйте інший спосіб входу.",
+      Configuration: "Помилка налаштування входу. Зв’яжіться з підтримкою.",
+      Default: "Не вдалося увійти. Спробуйте ще раз або увійдіть через email.",
+    };
+
+    setAuthModalError(messages[err] || messages.Default!);
+    setIsLoginModalOpen(true);
+
+    params.delete("error");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname || "/");
+  }, [pathname, router]);
 
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [hoveredCategoryId, setHoveredCategoryId] = useState<number | null>(null);
@@ -596,7 +622,15 @@ export default function Header() {
 
       <SidebarMenu isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
       <SidebarSearch isOpen={isSearchOpen} setIsOpen={setIsSearchOpen} />
-      <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => {
+          setIsLoginModalOpen(false);
+          setAuthModalError("");
+        }}
+        redirectAfterLogin="/profile"
+        initialError={authModalError}
+      />
     </>
   );
 }

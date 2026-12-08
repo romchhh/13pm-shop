@@ -19,6 +19,8 @@ interface LoginModalProps {
   onClose: () => void;
   redirectAfterLogin?: string;
   initialMode?: "login" | "register";
+  /** Початкове повідомлення про помилку (напр. OAuth) */
+  initialError?: string;
 }
 
 const inputClass =
@@ -29,6 +31,7 @@ export default function LoginModal({
   onClose,
   redirectAfterLogin,
   initialMode = "login",
+  initialError = "",
 }: LoginModalProps) {
   const [step, setStep] = useState<AuthStep>(
     initialMode === "register" ? "register" : "login"
@@ -42,7 +45,7 @@ export default function LoginModal({
     code: "",
     newPassword: "",
   });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -52,10 +55,10 @@ export default function LoginModal({
   useEffect(() => {
     if (!isOpen) return;
     setStep(initialMode === "register" ? "register" : "login");
-    setError("");
+    setError(initialError || "");
     setInfo("");
     setFormData((prev) => ({ ...prev, code: "", newPassword: "" }));
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, initialError]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -79,7 +82,13 @@ export default function LoginModal({
 
   const goAfterAuth = () => {
     onClose();
-    router.push(redirectAfterLogin || "/profile");
+    const target = redirectAfterLogin || "/profile";
+    // Hard redirect — одразу в кабінет після входу / реєстрації
+    if (typeof window !== "undefined") {
+      window.location.assign(target);
+      return;
+    }
+    router.push(target);
     router.refresh();
   };
 
@@ -540,7 +549,10 @@ export default function LoginModal({
               <button
                 type="button"
                 onClick={() =>
-                  signIn("google", { callbackUrl: redirectAfterLogin || "/profile" })
+                  signIn("google", {
+                    callbackUrl: redirectAfterLogin || "/profile",
+                    redirect: true,
+                  })
                 }
                 className="flex w-full items-center justify-center gap-3 rounded-2xl border border-black/12 px-4 py-3.5 transition-colors hover:bg-[#F2F2F0]"
               >
