@@ -70,6 +70,8 @@ export default function FinalCard() {
   const [isAccountPromoModalOpen, setIsAccountPromoModalOpen] = useState(false);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [loyaltyPercent, setLoyaltyPercent] = useState(0);
+  /** Гостям одразу показуємо −200; для логіну перезаписуємо з /api/users/loyalty */
+  const [firstOrderDiscountUah, setFirstOrderDiscountUah] = useState(200);
   const profileFilledRef = useRef(false);
 
   useBodyScrollLock(isAccountPromoModalOpen);
@@ -126,6 +128,7 @@ export default function FinalCard() {
     if (authStatus !== "authenticated" || !session?.user) {
       setProfileUserId(null);
       setLoyaltyPercent(0);
+      setFirstOrderDiscountUah(200);
       profileFilledRef.current = false;
       return;
     }
@@ -142,6 +145,11 @@ export default function FinalCard() {
         if (loyaltyRes.ok) {
           const loyalty = await loyaltyRes.json();
           setLoyaltyPercent(Number(loyalty.bonusPercent) || 0);
+          setFirstOrderDiscountUah(
+            Number(loyalty.firstOrderDiscountUah) > 0
+              ? Number(loyalty.firstOrderDiscountUah)
+              : 0
+          );
         }
 
         if (!profileRes.ok) return;
@@ -515,7 +523,9 @@ export default function FinalCard() {
     const loyaltyDiscountPreview =
       loyaltyPercent > 0
         ? Math.round(((subtotal * loyaltyPercent) / 100) * 100) / 100
-        : 0;
+        : firstOrderDiscountUah > 0
+          ? Math.min(firstOrderDiscountUah, Math.round(subtotal))
+          : 0;
     const { orderTotal: fullAmount } = computeOrderTotals({
       subtotal,
       deliveryCost,
@@ -947,7 +957,9 @@ export default function FinalCard() {
   const summaryLoyaltyPreview =
     loyaltyPercent > 0
       ? Math.round(((summarySubtotal * loyaltyPercent) / 100) * 100) / 100
-      : 0;
+      : firstOrderDiscountUah > 0
+        ? Math.min(firstOrderDiscountUah, Math.round(summarySubtotal))
+        : 0;
   const {
     bulkDiscountAmount: summaryBulk,
     loyaltyDiscountAmount: summaryLoyalty,
@@ -1034,7 +1046,11 @@ export default function FinalCard() {
                   {authStatus === "authenticated" && profileUserId ? (
                     <p className="mb-4 rounded-2xl bg-[var(--site-accent,#4A5840)]/10 px-4 py-3 font-['Montserrat'] text-sm text-[var(--site-accent,#4A5840)]">
                       Дані підтягнуто з кабінету
-                      {loyaltyPercent > 0 ? ` · знижка лояльності −${loyaltyPercent}%` : ""}
+                      {loyaltyPercent > 0
+                        ? ` · знижка лояльності −${loyaltyPercent}%`
+                        : firstOrderDiscountUah > 0
+                          ? " · −200 ₴ новому клієнту"
+                          : ""}
                     </p>
                   ) : authStatus === "unauthenticated" ? (
                     <button
@@ -1352,6 +1368,17 @@ export default function FinalCard() {
                   Перевірте позиції перед оплатою
                 </p>
 
+                {summaryLoyalty > 0 && loyaltyPercent <= 0 && (
+                  <div className="mt-4 rounded-xl border border-[var(--site-accent,#5A6B47)]/25 bg-[var(--site-accent,#5A6B47)]/[0.08] px-3.5 py-3">
+                    <p className="font-['Montserrat'] text-sm font-semibold text-[var(--site-accent,#4A5840)]">
+                      −200 ₴ на перше замовлення
+                    </p>
+                    <p className="mt-0.5 font-['Montserrat'] text-xs text-black/55">
+                      Знижка нового клієнта вже врахована в сумі нижче
+                    </p>
+                  </div>
+                )}
+
                 <div className="mt-6 space-y-2 font-['Montserrat'] text-sm text-black">
                   <div className="flex justify-between gap-3">
                     <span className="text-black/60">Проміжний підсумок</span>
@@ -1365,7 +1392,11 @@ export default function FinalCard() {
                   )}
                   {summaryLoyalty > 0 && (
                     <div className="flex justify-between gap-3 text-red-600">
-                      <span>Знижка лояльності (−{loyaltyPercent}%)</span>
+                      <span>
+                        {loyaltyPercent > 0
+                          ? `Знижка лояльності (−${loyaltyPercent}%)`
+                          : "Знижка новому клієнту (−200 ₴)"}
+                      </span>
                       <span className="font-medium">−{Math.round(summaryLoyalty).toLocaleString("uk-UA")} грн</span>
                     </div>
                   )}
@@ -1556,6 +1587,14 @@ export default function FinalCard() {
               <h3 className="mb-3 font-['Montserrat'] text-lg font-bold text-[#1C1C1C]">
                 Маєте акаунт?
               </h3>
+              <div className="mb-4 rounded-xl border border-[var(--site-accent,#5A6B47)]/25 bg-[var(--site-accent,#5A6B47)]/[0.08] px-3.5 py-3">
+                <p className="font-['Montserrat'] text-sm font-semibold text-[var(--site-accent,#4A5840)]">
+                  −200 ₴ на перше замовлення
+                </p>
+                <p className="mt-0.5 font-['Montserrat'] text-xs text-black/55">
+                  Після реєстрації знижка застосується на checkout
+                </p>
+              </div>
               <p className="mb-5 font-['Montserrat'] text-sm text-black/60">
                 Увійдіть, щоб автоматично заповнити ім&apos;я, телефон, email і відділення НП.
               </p>

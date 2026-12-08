@@ -142,6 +142,11 @@ export default function LoginModal({
       return;
     }
     setInfo(data.message || "Код надіслано на пошту");
+    try {
+      sessionStorage.setItem("loyalty_first_order_banner", "1");
+    } catch {
+      /* ignore */
+    }
     setStep("verify");
   };
 
@@ -159,7 +164,12 @@ export default function LoginModal({
       setError(data.error || "Невірний код");
       return;
     }
-    setInfo("Email підтверджено");
+    setInfo("Email підтверджено. Вам нараховано −200 ₴ на перше замовлення.");
+    try {
+      sessionStorage.setItem("loyalty_first_order_banner", "1");
+    } catch {
+      /* ignore */
+    }
     await signInWithPassword(formData.email, formData.password);
   };
 
@@ -299,6 +309,20 @@ export default function LoginModal({
         </div>
 
         <div className="px-6 py-7 sm:px-8 sm:py-8">
+          {(step === "register" || step === "verify") && (
+            <div className="mb-5 rounded-xl border border-[var(--site-accent,#5A6B47)]/30 bg-[var(--site-accent,#5A6B47)]/[0.09] px-4 py-3.5">
+              <p className="font-['Montserrat'] text-sm font-semibold text-[var(--site-accent,#4A5840)]">
+                {step === "verify"
+                  ? "Вам нараховано −200 ₴ на перше замовлення"
+                  : "Подарунок за реєстрацію: −200 ₴ на перше замовлення"}
+              </p>
+              <p className="mt-1 font-['Montserrat'] text-xs leading-relaxed text-black/55">
+                Знижка нового клієнта застосується автоматично при оформленні першого
+                замовлення.
+              </p>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-5" autoComplete="on">
             {step === "register" && (
               <input

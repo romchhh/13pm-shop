@@ -96,7 +96,18 @@ export default function ProfilePage() {
 
   const loyaltyTier = loyaltyTierFromApi ?? getLoyaltyTier(stats.totalSpent);
   const loyaltySteps = getLoyaltyTiersForProgress(stats.totalSpent);
-  const maxThreshold = LOYALTY_TIERS[LOYALTY_TIERS.length - 1]?.threshold ?? 110_000;
+  const maxThreshold = LOYALTY_TIERS[LOYALTY_TIERS.length - 1]?.threshold ?? 120_000;
+  const [firstOrderBanner, setFirstOrderBanner] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("loyalty_first_order_banner") === "1") {
+        setFirstOrderBanner(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   // Нова пошта: місто та відділення
   const [npCityInput, setNpCityInput] = useState("");
@@ -419,6 +430,36 @@ export default function ProfilePage() {
             </div>
           </div>
         </header>
+
+        {firstOrderBanner && (
+          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-[var(--site-accent,#5A6B47)]/30 bg-[var(--site-accent,#5A6B47)]/[0.09] px-4 py-3.5 sm:px-5">
+            <div className="min-w-0 flex-1">
+              <p className="font-['Montserrat'] text-sm font-semibold text-[var(--site-accent,#4A5840)] sm:text-base">
+                Вам нараховано −200 ₴ на перше замовлення
+              </p>
+              <p className="mt-1 font-['Montserrat'] text-xs text-black/55 sm:text-sm">
+                Знижка застосується автоматично при оформленні першої покупки.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Закрити"
+              className="flex-shrink-0 rounded-full p-1 text-black/40 hover:bg-black/[0.05] hover:text-black/70"
+              onClick={() => {
+                setFirstOrderBanner(false);
+                try {
+                  sessionStorage.removeItem("loyalty_first_order_banner");
+                } catch {
+                  /* ignore */
+                }
+              }}
+            >
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="mb-6 sm:mb-8 border-b border-black/[0.06]">
@@ -960,7 +1001,9 @@ export default function ProfilePage() {
                 <p className="mt-1 font-['Montserrat'] text-sm text-[var(--site-accent,#5A6B47)]">
                   {loyaltyTier.percent > 0
                     ? `Знижка ${loyaltyTier.percent}% від кожної покупки`
-                    : "Знижка з’явиться від 25 000 грн покупок"}
+                    : stats.totalSpent <= 0
+                      ? "−200 ₴ на перше замовлення"
+                      : "Знижка з’явиться від 10 000 грн покупок"}
                 </p>
                 {loyaltyTier.nextTier && (
                   <div className="mt-5">
@@ -1014,14 +1057,18 @@ export default function ProfilePage() {
                             ? "text-black/70"
                             : "text-black/35"
                       }`}
-                      title={`${step.name} — ${step.percent}%`}
+                      title={
+                        step.threshold === 0
+                          ? `${step.name} — −200 ₴`
+                          : `${step.name} — ${step.percent}%`
+                      }
                     >
                       <span className="block truncate">{step.name}</span>
                       <span className="block mt-0.5 tabular-nums">
                         {step.threshold === 0
-                          ? "0"
-                          : `${(step.threshold / 1000).toFixed(0)}k`}{" "}
-                        ₴
+                          ? "−200"
+                          : `${(step.threshold / 1000).toFixed(0)}k`}
+                        {step.threshold === 0 ? "" : " ₴"}
                       </span>
                     </div>
                   ))}
@@ -1052,11 +1099,14 @@ export default function ProfilePage() {
                   під час покупок на сайті 13pm tactic.
                 </p>
                 <ul className="list-disc list-inside space-y-2 font-['Montserrat'] text-sm text-black/80">
+                  <li>Новому клієнту: −200 ₴ на перше замовлення</li>
                   <li>
-                    5% від 25 000 грн, 7% від 45 000 грн, 10% від 65 000 грн, 12% від
-                    90 000 грн, 15% від 110 000 грн
+                    5% від 10 000 грн, 7% від 25 000 грн, 10% від 50 000 грн, 12% від
+                    80 000 грн, 15% від 120 000 грн
                   </li>
-                  <li>500 грн бонусів у день народження</li>
+                  <li>
+                    500 грн бонусів у день народження (2 дні до, день і 2 дні після)
+                  </li>
                   <li>Індивідуальні спеціальні пропозиції та знижки</li>
                 </ul>
                 <p className="font-['Montserrat'] text-xs text-black/45 pt-1">

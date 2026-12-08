@@ -1,48 +1,85 @@
 /**
  * Програма лояльності 13pm tactic — накопичувальна бонусна система.
- * До 25k знижки немає; від 25k — 5%, від 45k — 7%, 65k — 10%, 90k — 12%, 110k — 15%.
- * День народження: +500 грн бонусів.
+ * Новий клієнт: −200 ₴ на перше замовлення.
+ * Від 10k — 5%, 25k — 7%, 50k — 10%, 80k — 12%, 120k — 15%.
+ * День народження: +500 грн бонусів (2 дні до / день / 2 дні після).
  */
 
 import type { PrismaClient } from "@prisma/client";
 
 export const BIRTHDAY_BONUS_UAH = 500;
 
-/** Пороги (грн) та відсоток бонусу від покупки */
+/** Фіксована знижка на перше оплачене замовлення (новий клієнт). */
+export const FIRST_ORDER_DISCOUNT_UAH = 200;
+
+/** Пороги (грн) та відсоток знижки/бонусу від покупки */
 export const LOYALTY_TIERS: { threshold: number; percent: number; name: string }[] = [
   { threshold: 0, percent: 0, name: "Новий клієнт" },
-  { threshold: 25_000, percent: 5, name: "Лояльний клієнт" },
-  { threshold: 45_000, percent: 7, name: "Особливий клієнт" },
-  { threshold: 65_000, percent: 10, name: "Друг" },
-  { threshold: 90_000, percent: 12, name: "Найкращий друг" },
-  { threshold: 110_000, percent: 15, name: "BFF" },
+  { threshold: 10_000, percent: 5, name: "Лояльний клієнт" },
+  { threshold: 25_000, percent: 7, name: "Особливий клієнт" },
+  { threshold: 50_000, percent: 10, name: "Друг" },
+  { threshold: 80_000, percent: 12, name: "Найкращий друг" },
+  { threshold: 120_000, percent: 15, name: "BFF" },
 ];
 
 /**
  * Відсоток бонусу залежно від загальної суми попередніх оплачених замовлень (грн).
  */
 export function getBonusPercent(totalSpent: number): number {
-  let percent = LOYALTY_TIERS[0].percent;
+  let percent = LOYALTY_TIERS[0]!.percent;
   for (let i = LOYALTY_TIERS.length - 1; i >= 0; i--) {
-    if (totalSpent >= LOYALTY_TIERS[i].threshold) {
-      percent = LOYALTY_TIERS[i].percent;
+    if (totalSpent >= LOYALTY_TIERS[i]!.threshold) {
+      percent = LOYALTY_TIERS[i]!.percent;
       break;
     }
   }
   return percent;
 }
 
-/** Поріг (грн), з якого дається 5% і вище. */
-const TIER_5_PERCENT_THRESHOLD = 25_000;
+/** Поріг (грн), з якого дається % знижка (Лояльний клієнт). */
+export const TIER_PERCENT_THRESHOLD = LOYALTY_TIERS[1]!.threshold;
 
 /**
- * Відсоток знижки для покупки: до 25k — 0%, від 25k — 5%, далі 7–15% за порогами.
+ * Відсоток знижки для покупки: до 10k — 0%, далі за порогами 5–15%.
  * @param totalSpent — сума попередніх оплачених замовлень (грн)
  * @param _paidOrdersCount — залишено для сумісності викликів
  */
-export function getBonusPercentForPurchase(totalSpent: number, _paidOrdersCount: number): number {
-  if (totalSpent < TIER_5_PERCENT_THRESHOLD) return 0;
+export function getBonusPercentForPurchase(
+  totalSpent: number,
+  _paidOrdersCount: number
+): number {
+  if (totalSpent < TIER_PERCENT_THRESHOLD) return 0;
   return getBonusPercent(totalSpent);
+}
+
+/**
+ * −200 ₴ на перше замовлення (немає жодного попереднього paid).
+ * Не поєднується з %-знижкою лояльності (у нового клієнта % = 0).
+ */
+export function getFirstOrderDiscountAmount(
+  paidOrdersCountBefore: number,
+  subtotal: number
+): number {
+  if (paidOrdersCountBefore > 0) return 0;
+  const s = Math.max(0, Number(subtotal) || 0);
+  if (s <= 0) return 0;
+  return Math.min(FIRST_ORDER_DISCOUNT_UAH, Math.round(s));
+}
+
+/**
+ * Повна знижка лояльності для чека: % від суми покупок або −200 на перше замовлення.
+ */
+export function getLoyaltyDiscountAmount(params: {
+  subtotal: number;
+  totalSpent: number;
+  paidOrdersCount: number;
+}): number {
+  const { subtotal, totalSpent, paidOrdersCount } = params;
+  const percent = getBonusPercentForPurchase(totalSpent, paidOrdersCount);
+  if (percent > 0) {
+    return Math.round(((subtotal * percent) / 100) * 100) / 100;
+  }
+  return getFirstOrderDiscountAmount(paidOrdersCount, subtotal);
 }
 
 export interface LoyaltyTierInfo {
@@ -65,11 +102,17 @@ export function getLoyaltyTier(totalSpent: number): LoyaltyTierInfo {
       next = LOYALTY_TIERS[i + 1] ?? null;
     }
   }
-  const nextTier = next && next.threshold > current.threshold
-    ? { threshold: next.threshold, percent: next.percent, name: next.name }
-    : null;
+  const nextTier =
+    next && next.threshold > current.threshold
+      ? { threshold: next.threshold, percent: next.percent, name: next.name }
+      : null;
   const progress = nextTier
-    ? Math.min(100, ((totalSpent - current.threshold) / (nextTier.threshold - current.threshold)) * 100)
+    ? Math.min(
+        100,
+        ((totalSpent - current.threshold) /
+          (nextTier.threshold - current.threshold)) *
+          100
+      )
     : 100;
   return {
     name: current.name,
@@ -80,15 +123,20 @@ export function getLoyaltyTier(totalSpent: number): LoyaltyTierInfo {
 }
 
 /**
- * Рівень лояльності для відображення: до 25k — 0%, потім 5% і вище.
+ * Рівень лояльності для відображення: до 10k — 0% (+ −200 на перше), потім 5%+.
  */
-export function getLoyaltyTierForDisplay(totalSpent: number, _paidOrdersCount: number): LoyaltyTierInfo {
-  if (totalSpent < TIER_5_PERCENT_THRESHOLD) {
-    const next = LOYALTY_TIERS[1]; // Лояльний клієнт 5% від 25k
+export function getLoyaltyTierForDisplay(
+  totalSpent: number,
+  _paidOrdersCount: number
+): LoyaltyTierInfo {
+  if (totalSpent < TIER_PERCENT_THRESHOLD) {
+    const next = LOYALTY_TIERS[1];
     return {
       name: totalSpent <= 0 ? "Новий клієнт" : "До лояльного клієнта",
       percent: 0,
-      nextTier: next ? { threshold: next.threshold, percent: next.percent, name: next.name } : null,
+      nextTier: next
+        ? { threshold: next.threshold, percent: next.percent, name: next.name }
+        : null,
       progress: next ? Math.min(100, (totalSpent / next.threshold) * 100) : 0,
     };
   }
@@ -135,7 +183,10 @@ export function getBonusToEarn(
   paidOrdersCountBefore: number
 ): number {
   if (amountPaidInCash <= 0) return 0;
-  const percent = getBonusPercentForPurchase(totalSpentBeforeOrder, paidOrdersCountBefore);
+  const percent = getBonusPercentForPurchase(
+    totalSpentBeforeOrder,
+    paidOrdersCountBefore
+  );
   return Math.floor((amountPaidInCash * percent) / 100);
 }
 
@@ -143,7 +194,10 @@ export function getBonusToEarn(
  * Перевіряє, чи дата замовлення потрапляє в вікно дня народження (2 дні до, день, 2 дні після).
  * Порівнює лише місяць і день (рік ігнорується).
  */
-export function isBirthdayBonusEligible(orderDate: Date, birthDate: Date | null): boolean {
+export function isBirthdayBonusEligible(
+  orderDate: Date,
+  birthDate: Date | null
+): boolean {
   if (!birthDate) return false;
   const o = new Date(orderDate);
   const b = new Date(birthDate);
@@ -175,7 +229,10 @@ export async function creditBonusesForPaidOrder(
   if (!order.userId) return { credited: 0 };
 
   const orderTotal = order.items.reduce(
-    (sum, item) => sum + (typeof item.price === "number" ? item.price : Number(item.price)) * item.quantity,
+    (sum, item) =>
+      sum +
+      (typeof item.price === "number" ? item.price : Number(item.price)) *
+        item.quantity,
     0
   );
   const loyaltyDiscount =
@@ -202,16 +259,25 @@ export async function creditBonusesForPaidOrder(
   });
   const totalSpentBefore = paidOrdersBefore.reduce((sum, o) => {
     const tot = o.items.reduce(
-      (s: number, it: { price: unknown; quantity: number }) => s + Number(it.price) * it.quantity,
+      (s: number, it: { price: unknown; quantity: number }) =>
+        s + Number(it.price) * it.quantity,
       0
     );
     return sum + tot;
   }, 0);
 
   const paidOrdersCountBefore = paidOrdersBefore.length;
-  const toCredit = getBonusToEarn(amountPaidInCash, totalSpentBefore, paidOrdersCountBefore);
-  const birthdayBonus =
-    isBirthdayBonusEligible(order.createdAt, order.user?.birthDate ?? null) ? BIRTHDAY_BONUS_UAH : 0;
+  const toCredit = getBonusToEarn(
+    amountPaidInCash,
+    totalSpentBefore,
+    paidOrdersCountBefore
+  );
+  const birthdayBonus = isBirthdayBonusEligible(
+    order.createdAt,
+    order.user?.birthDate ?? null
+  )
+    ? BIRTHDAY_BONUS_UAH
+    : 0;
   const totalCredit = toCredit + birthdayBonus;
 
   if (totalCredit > 0) {

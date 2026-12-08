@@ -8,7 +8,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { ENABLE_ONLINE_CARD_PAYMENT } from "@/lib/paymentConfig";
 import { computeOrderTotals, getBulkOrderDiscountAmount } from "@/lib/orderDiscounts";
-import { getBonusPercentForPurchase } from "@/lib/loyalty";
+import { getLoyaltyDiscountAmount } from "@/lib/loyalty";
 import { enqueueLpCrmOrder } from "@/lib/lpCrm";
 import { normalizeUtmFromBody, utmToOrderFields } from "@/lib/utmAttribution";
 
@@ -452,27 +452,6 @@ export async function POST(req: NextRequest) {
             },
           });
 
-          const paidOrders = await prisma.order.findMany({
-            where: { userId: existing.id, paymentStatus: "paid" },
-            select: {
-              items: { select: { price: true, quantity: true } },
-            },
-          });
-          const totalSpent = paidOrders.reduce((sum, order) => {
-            return (
-              sum +
-              order.items.reduce(
-                (s, it) => s + Number(it.price) * it.quantity,
-                0
-              )
-            );
-          }, 0);
-          const bonusPercent = getBonusPercentForPurchase(
-            totalSpent,
-            paidOrders.length
-          );
-          loyaltyDiscountAmount =
-            Math.round(((subtotal * bonusPercent) / 100) * 100) / 100;
         }
       } catch (err) {
         log.warn("Failed to resolve logged-in user_id:", err);
@@ -490,6 +469,34 @@ export async function POST(req: NextRequest) {
         });
       } catch (err) {
         log.warn("Failed to get/create order customer, order will have no user_id:", err);
+      }
+    }
+
+    // Знижка лояльності / −200 на перше замовлення — після прив’язки user_id
+    if (customerUserId && loyaltyDiscountAmount <= 0) {
+      try {
+        const paidOrders = await prisma.order.findMany({
+          where: { userId: customerUserId, paymentStatus: "paid" },
+          select: {
+            items: { select: { price: true, quantity: true } },
+          },
+        });
+        const totalSpent = paidOrders.reduce((sum, order) => {
+          return (
+            sum +
+            order.items.reduce(
+              (s, it) => s + Number(it.price) * it.quantity,
+              0
+            )
+          );
+        }, 0);
+        loyaltyDiscountAmount = getLoyaltyDiscountAmount({
+          subtotal,
+          totalSpent,
+          paidOrdersCount: paidOrders.length,
+        });
+      } catch (err) {
+        log.warn("Failed to compute loyalty discount:", err);
       }
     }
 

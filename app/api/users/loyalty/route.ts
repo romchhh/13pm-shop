@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/sessionUser";
 import {
+  FIRST_ORDER_DISCOUNT_UAH,
   getBonusPercentForPurchase,
   getLoyaltyTierForDisplay,
 } from "@/lib/loyalty";
@@ -34,10 +35,16 @@ export async function GET() {
     const paidOrdersCount = paidOrders.length;
     const bonusPercent = getBonusPercentForPurchase(totalSpent, paidOrdersCount);
     const tier = getLoyaltyTierForDisplay(totalSpent, paidOrdersCount);
+    const firstOrderDiscountEligible =
+      paidOrdersCount === 0 && bonusPercent <= 0;
 
     return NextResponse.json({
       totalSpent,
       bonusPercent,
+      firstOrderDiscountEligible,
+      firstOrderDiscountUah: firstOrderDiscountEligible
+        ? FIRST_ORDER_DISCOUNT_UAH
+        : 0,
       tierName: tier.name,
       nextTier: tier.nextTier,
       progress: tier.progress,
