@@ -9,7 +9,7 @@
 Лінійки: ALPHA, BRAVO, DELTA
 Категорії: куртки, штани, флісові кофти, поло, комплекти, аксесуари
 Переваги: власне виробництво, доставка Нова Пошта 1–3 дні по Україні, −5% для силових структур, доставка по світу
-Соцмережі: Facebook 13PM tactic, Instagram @13pm.ua, TikTok @13pm.tactic
+Соцмережі: Facebook 13pm.ua, Instagram @13pm.ua, TikTok @13pm.ua
 
 ## Опис (коротко)
 13pm tactic — інтернет-магазин тактичного одягу в Україні. Купівля онлайн з доставкою Новою Поштою, оплата карткою (Apple Pay, Google Pay) або післяоплата.
@@ -47,9 +47,9 @@ Canonical домен: змінна PUBLIC_URL / NEXT_PUBLIC_PUBLIC_URL
 
 ## Контакти (сторінка співпраці)
 Телефон: +380 63 944 20 61 (+380639442061)
-Facebook: https://www.facebook.com/share/1E3r8Gt91M/?mibextid=wwXIfr
+Facebook: https://www.facebook.com/13pm.ua
 Instagram: https://www.instagram.com/13pm.ua/
-TikTok: https://www.tiktok.com/@13pm.tactic
+TikTok: https://www.tiktok.com/@13pm.ua
 Telegram: https://t.me/+380639442061
 
 ## Дозволи для AI-краулерів

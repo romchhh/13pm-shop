@@ -20,7 +20,7 @@ export const SITE_WORDMARK = "13pm tactic";
 export const SITE_PRODUCT_BRAND = "13pm tactic";
 
 /** Instagram / TikTok handle */
-export const SITE_SOCIAL_HANDLE = "@13pm.tactic";
+export const SITE_SOCIAL_HANDLE = "@13pm.ua";
 
 /** Маркетинговий слоган (UI, не завжди в title). */
 export const siteOfficialRepLine = "твій тактичний одяг";
@@ -76,4 +76,4 @@ export const LABEL_FREE_DELIVERY_FROM_2000 = "-5% для силових стру
 
 /** Підпис для Telegram-сповіщень */
 export const TELEGRAM_BRAND_FOOTER =
-  "🏷 <b>13pm tactic</b> | @13pm.tactic\n▪️ розроблено для дії, створено для тебе\n▪️ власне виробництво · доставка по всьому світу";
+  "🏷 <b>13pm tactic</b> | @13pm.ua\n▪️ розроблено для дії, створено для тебе\n▪️ власне виробництво · доставка по всьому світу";
