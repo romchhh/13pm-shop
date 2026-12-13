@@ -21,9 +21,8 @@ export const siteContact = {
   ] as const,
   facebookUrl: "https://www.facebook.com/share/1E3r8Gt91M/?mibextid=wwXIfr",
   facebookHandle: "13PM tactic",
-  instagramUrl:
-    "https://www.instagram.com/13pm.tactic?igsh=ZTFjdTA5aGlkZHg5&utm_source=qr",
-  instagramHandle: "@13pm.tactic",
+  instagramUrl: "https://www.instagram.com/13pm.ua/",
+  instagramHandle: "@13pm.ua",
   tiktokUrl: "https://www.tiktok.com/@13pm.tactic",
   tiktokHandle: "@13pm.tactic",
 };

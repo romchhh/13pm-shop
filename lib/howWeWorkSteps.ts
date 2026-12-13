@@ -14,7 +14,7 @@ export const HOW_WE_WORK_IMAGE_BOTTOM =
 export const HOW_WE_WORK_STEPS_TOP: HowWeWorkStep[] = [
   {
     title: "Обери свій стиль",
-    text: "Переглянь каталог 13pm tactic або напиши нам у direct @13pm.tactic — допоможемо підібрати модель, розмір і лінійку: ALPHA, BRAVO чи DELTA.",
+    text: "Переглянь каталог 13pm tactic або напиши нам у direct @13pm.ua — допоможемо підібрати модель, розмір і лінійку: ALPHA, BRAVO чи DELTA.",
   },
   {
     title: "Оформлення замовлення",
@@ -33,7 +33,7 @@ export const HOW_WE_WORK_STEPS_BOTTOM: HowWeWorkStep[] = [
   },
   {
     title: "Підтримка після покупки",
-    text: "Залишаємось на звʼязку в Instagram та TikTok @13pm.tactic. Якщо виникнуть питання щодо розміру, догляду чи обміну — звертайся до нас.",
+    text: "Залишаємось на звʼязку в Instagram @13pm.ua та TikTok @13pm.tactic. Якщо виникнуть питання щодо розміру, догляду чи обміну — звертайся до нас.",
   },
 ];
 

@@ -37,8 +37,8 @@ export default function HeroImageDropzone({
         {...getRootProps()}
         className={`cursor-pointer rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
           isDragActive
-            ? "border-[var(--site-accent)] bg-[var(--site-accent)]/5"
-            : "border-gray-300 bg-gray-50 hover:border-[var(--site-accent)]/50 hover:bg-white"
+            ? "border-gray-900 bg-gray-900/5"
+            : "border-gray-300 bg-gray-50 hover:border-gray-900/40 hover:bg-white"
         }`}
       >
         <input {...getInputProps()} />

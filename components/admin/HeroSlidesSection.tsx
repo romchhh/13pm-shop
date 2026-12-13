@@ -330,9 +330,9 @@ export default function HeroSlidesSection() {
           </div>
         </form>
 
-        <div className="sticky bottom-0 z-10 -mx-6 mt-6 border-t border-gray-200 bg-white/95 px-6 py-4 shadow-[0_-4px_24px_rgba(0,0,0,0.06)] backdrop-blur">
+        <div className="sticky bottom-0 z-30 -mx-6 mt-6 border-t border-gray-200 bg-white px-6 py-4 shadow-[0_-8px_28px_rgba(0,0,0,0.12)]">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm font-medium text-gray-800">
               {editingId ? `Редагування слайду #${editingId}` : "Новий слайд Hero"}
             </p>
             <div className="ml-auto flex flex-wrap items-center gap-3">
@@ -344,7 +344,7 @@ export default function HeroSlidesSection() {
                     if (row) startEdit(row);
                     else loadDefaultForm();
                   }}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm hover:bg-gray-50"
+                  className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 hover:bg-gray-50"
                 >
                   Скинути зміни
                 </button>
@@ -353,7 +353,7 @@ export default function HeroSlidesSection() {
                 type="submit"
                 form={HERO_FORM_ID}
                 disabled={submitting}
-                className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-[var(--site-accent)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-gray-900 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-black disabled:opacity-50"
               >
                 <svg
                   width="18"
@@ -395,7 +395,7 @@ export default function HeroSlidesSection() {
                 key={row.id}
                 className={`flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center ${
                   editingId === row.id
-                    ? "border-[var(--site-accent)] bg-[var(--site-accent)]/5"
+                    ? "border-gray-900 bg-gray-900/5"
                     : "border-gray-200"
                 }`}
               >

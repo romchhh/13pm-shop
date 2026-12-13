@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 
+/* Акцент сайту — без цього bg-[var(--site-accent)] у адмінці стає «білим» */
+:root {
+  --site-accent: #1c1c1c;
+  --site-accent-hover: #000000;
+}
 
 @theme {
   --font-*: initial;
